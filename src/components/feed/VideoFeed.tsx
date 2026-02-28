@@ -22,6 +22,7 @@ export default function VideoFeed({
   const [hasMore, setHasMore] = useState(initialNextCursor !== null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [newVideoCount, setNewVideoCount] = useState(0);
+  const [isOffline, setIsOffline] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -151,11 +152,25 @@ export default function VideoFeed({
       }
     }
 
+    function handleOffline() {
+      setIsOffline(true);
+    }
+
+    function handleOnlineState() {
+      setIsOffline(false);
+    }
+
     subscribe();
     window.addEventListener("online", handleOnline);
+    window.addEventListener("online", handleOnlineState);
+    window.addEventListener("offline", handleOffline);
+    // Set initial offline state
+    setIsOffline(!navigator.onLine);
 
     return () => {
       window.removeEventListener("online", handleOnline);
+      window.removeEventListener("online", handleOnlineState);
+      window.removeEventListener("offline", handleOffline);
       if (reconnectTimeoutId) clearTimeout(reconnectTimeoutId);
       realtimeChannelRef.current?.unsubscribe();
     };
@@ -169,8 +184,16 @@ export default function VideoFeed({
 
   return (
     <div className="relative h-full">
+      {/* Offline indicator */}
+      {isOffline && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-slate-800 text-slate-300 text-xs font-medium px-3 py-1.5 rounded-full border border-slate-700">
+          <span className="w-1.5 h-1.5 rounded-full bg-slate-500 animate-progress-pulse" />
+          Offline — feed paused
+        </div>
+      )}
+
       {/* New videos toast */}
-      {newVideoCount > 0 && (
+      {!isOffline && newVideoCount > 0 && (
         <button
           onClick={handleNewVideoDismiss}
           className="absolute top-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-brand-600 text-white text-sm font-medium px-4 py-2 rounded-full shadow-lg animate-fade-in"
