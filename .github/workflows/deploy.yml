@@ -130,10 +130,27 @@ jobs:
               -e NEXT_PUBLIC_APP_URL="${{ secrets.NEXT_PUBLIC_APP_URL }}" \
               "$IMAGE"
 
-            echo "==> Waiting for health check"
-            sleep 10
-            HEALTH=$(docker inspect --format='{{.State.Health.Status}}' vertishop-app 2>/dev/null || echo "unknown")
-            echo "Container health: $HEALTH"
+            echo "==> Waiting for container to start"
+            sleep 15
+
+            echo "==> Running health check"
+            for i in 1 2 3 4 5; do
+              HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/api/health || echo "000")
+              echo "Attempt $i — HTTP $HTTP_STATUS"
+              if [ "$HTTP_STATUS" = "200" ]; then
+                echo "Health check passed"
+                break
+              fi
+              if [ "$i" = "5" ]; then
+                echo "ERROR: Health check failed after 5 attempts"
+                docker logs --tail 50 vertishop-app
+                exit 1
+              fi
+              sleep 10
+            done
+
+            DOCKER_HEALTH=$(docker inspect --format='{{.State.Health.Status}}' vertishop-app 2>/dev/null || echo "unknown")
+            echo "Docker health status: $DOCKER_HEALTH"
 
             echo "==> Pruning old images"
             docker image prune -f --filter "label=org.opencontainers.image.source=https://github.com/${{ github.repository }}"
